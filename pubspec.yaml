@@ -1,89 +1,67 @@
 name: app_nhac_uong_thuoc
-description: "A new Flutter project."
-# The following line prevents the package from being accidentally published to
-# pub.dev using `flutter pub publish`. This is preferred for private packages.
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+description: "MediCare - Ứng dụng quản lý lịch trình và nhắc uống thuốc cá nhân (Flutter + PocketBase)."
 
-# The following defines the version and build number for your application.
-# A version number is three numbers separated by dots, like 1.2.43
-# followed by an optional build number separated by a +.
-# Both the version and the builder number may be overridden in flutter
-# build by specifying --build-name and --build-number, respectively.
-# In Android, build-name is used as versionName while build-number used as versionCode.
-# Read more about Android versioning at https://developer.android.com/studio/publish/versioning
-# In iOS, build-name is used as CFBundleShortVersionString while build-number is used as CFBundleVersion.
-# Read more about iOS versioning at
-# https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-# In Windows, build-name is used as the major, minor, and patch parts
-# of the product and file versions while build-number is used as the build suffix.
+# Ngăn không cho vô tình publish dự án nội bộ lên pub.dev
+publish_to: 'none'
+
+# Phiên bản ứng dụng: <tên phiên bản>+<mã build>
 version: 1.0.0+1
 
 environment:
+  # Phiên bản Dart SDK tương thích của dự án
   sdk: ^3.13.4
 
-# Dependencies specify other packages that your package needs in order to work.
-# To automatically upgrade your package dependencies to the latest versions
-# consider running `flutter pub upgrade --major-versions`. Alternatively,
-# dependencies can be manually updated by changing the version numbers below to
-# the latest version available on pub.dev. To see which dependencies have newer
-# versions available, run `flutter pub outdated`.
+# ==============================================================================
+# CÁC THƯ VIỆN CHÍNH (DEPENDENCIES)
+# ==============================================================================
 dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
+  # Biểu tượng phong cách iOS (Cupertino) đi kèm mặc định của Flutter
   cupertino_icons: ^1.0.8
 
+  # --- 1. Backend & Lưu trữ phiên đăng nhập ---
+  # Client chính thức giao tiếp REST API & Realtime với máy chủ PocketBase
+  pocketbase: ^0.19.0
+  # Lưu trữ token đăng nhập JWT cục bộ (dùng cùng AsyncAuthStore)
+  shared_preferences: ^2.2.0
+
+  # --- 2. Quản lý trạng thái & Điều hướng ---
+  # Quản lý trạng thái ứng dụng (ChangeNotifier Providers)
+  provider: ^6.1.0
+  # Điều hướng màn hình, Auth Guard và hiệu ứng chuyển trang (CustomTransitionPage)
+  go_router: ^14.0.0
+
+  # --- 3. Thông báo nhắc uống thuốc cục bộ (Android) & Múi giờ ---
+  # Lập lịch và phát thông báo nhắc giờ uống thuốc / lịch tái khám offline trên máy
+  flutter_local_notifications: ^17.0.0
+  # Tính toán mốc thời gian lập lịch thông báo chính xác theo múi giờ
+  timezone: ^0.9.0
+  # Đọc tên múi giờ thực tế của thiết bị Android (ví dụ: Asia/Ho_Chi_Minh)
+  flutter_timezone: ^3.0.0
+
+  # --- 4. Định dạng dữ liệu & Trải nghiệm giao diện (UI/UX) ---
+  # Định dạng chuỗi ngày tháng (YYYY-MM-DD, HH:mm) và số hiển thị
+  intl: ^0.20.0
+  # Hỗ trợ thao tác vuốt nhanh trên item danh sách (ví dụ: Đã uống / Bỏ qua / Sửa)
+  flutter_slidable: ^3.1.0
+  # Bộ phông chữ Google Fonts giúp typography giao diện hiện đại, dễ đọc
+  google_fonts: ^6.2.0
+
+# ==============================================================================
+# CÁC THƯ VIỆN PHỤC VỤ PHÁT TRIỂN & KIỂM THỬ (DEV DEPENDENCIES)
+# ==============================================================================
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  # The "flutter_lints" package below contains a set of recommended lints to
-  # encourage good coding practices. The lint set provided by the package is
-  # activated in the `analysis_options.yaml` file located at the root of your
-  # package. See that file for information about deactivating specific lint
-  # rules and activating additional ones.
+  # Bộ quy tắc kiểm tra chuẩn code (lint rules) của Flutter
   flutter_lints: ^6.0.0
 
-# For information on the generic Dart part of this file, see the
-# following page: https://dart.dev/tools/pub/pubspec
-
-# The following section is specific to Flutter packages.
+# ==============================================================================
+# CẤU HÌNH TÀI NGUYÊN FLUTTER
+# ==============================================================================
 flutter:
-
-  # The following line ensures that the Material Icons font is
-  # included with your application, so that you can use the icons in
-  # the material Icons class.
+  # Bật bộ biểu tượng Material Icons mặc định
   uses-material-design: true
-
-  # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
-  #   - images/a_dot_ham.jpeg
-
-  # An image asset can refer to one or more resolution-specific "variants", see
-  # https://flutter.dev/to/resolution-aware-images
-
-  # For details regarding adding assets from package dependencies, see
-  # https://flutter.dev/to/asset-from-package
-
-  # To add custom fonts to your application, add a fonts section here,
-  # in this "flutter" section. Each entry in this list should have a
-  # "family" key with the font family name, and a "fonts" key with a
-  # list giving the asset and other descriptors for the font. For
-  # example:
-  # fonts:
-  #   - family: Schyler
-  #     fonts:
-  #       - asset: fonts/Schyler-Regular.ttf
-  #       - asset: fonts/Schyler-Italic.ttf
-  #         style: italic
-  #   - family: Trajan Pro
-  #     fonts:
-  #       - asset: fonts/TrajanPro.ttf
-  #       - asset: fonts/TrajanPro_Bold.ttf
-  #         weight: 700
-  #
-  # For details regarding fonts from package dependencies,
-  # see https://flutter.dev/to/font-from-package
