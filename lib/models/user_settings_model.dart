@@ -35,8 +35,8 @@ class UserSettingsModel {
     );
   }
 
-  // Đóng gói gửi lên PocketBase
-  Map<String, dynamic> toBody() {
+  // Đóng gói thành JSON (Map) gửi lên PocketBase
+  Map<String, dynamic> toJson() {
     return {
       CaiDatFields.user: userId,
       CaiDatFields.batAmThanh: batAmThanh,

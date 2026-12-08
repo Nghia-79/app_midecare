@@ -103,8 +103,8 @@ class MedicationLogModel {
     );
   }
 
-  // Đóng gói gửi lên PocketBase khi sinh nhật ký mới
-  Map<String, dynamic> toBody() {
+  // Đóng gói thành JSON (Map) gửi lên PocketBase khi sinh nhật ký mới
+  Map<String, dynamic> toJson() {
     return {
       NhatKyFields.user: userId,
       NhatKyFields.thuoc: thuocId,

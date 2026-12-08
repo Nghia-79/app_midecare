@@ -59,8 +59,8 @@ class AppointmentModel {
     );
   }
 
-  // Đóng gói gửi lên PocketBase
-  Map<String, dynamic> toBody() {
+  // Đóng gói thành JSON (Map) gửi lên PocketBase
+  Map<String, dynamic> toJson() {
     return {
       LichHenFields.user: userId,
       LichHenFields.tieuDe: tieuDe,

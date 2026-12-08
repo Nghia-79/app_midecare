@@ -82,8 +82,8 @@ class MedicineModel {
     );
   }
 
-  // Đóng gói thành Map để gửi lên PocketBase khi tạo mới / cập nhật
-  Map<String, dynamic> toBody({bool includeStock = true}) {
+  // Đóng gói thành JSON (Map) để gửi lên PocketBase khi tạo mới / cập nhật
+  Map<String, dynamic> toJson({bool includeStock = true}) {
     final map = <String, dynamic>{
       ThuocFields.user: userId,
       ThuocFields.tenThuoc: tenThuoc,

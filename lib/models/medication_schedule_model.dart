@@ -39,8 +39,8 @@ class MedicationScheduleModel {
     );
   }
 
-  // Đóng gói dữ liệu gửi lên PocketBase
-  Map<String, dynamic> toBody() {
+  // Đóng gói dữ liệu thành JSON (Map) gửi lên PocketBase
+  Map<String, dynamic> toJson() {
     return {
       LichUongFields.user: userId,
       LichUongFields.thuoc: thuocId,
