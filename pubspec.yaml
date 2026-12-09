@@ -39,7 +39,8 @@ dependencies:
   # Tính toán mốc thời gian lập lịch thông báo chính xác theo múi giờ
   timezone: ^0.9.0
   # Đọc tên múi giờ thực tế của thiết bị Android (ví dụ: Asia/Ho_Chi_Minh)
-  flutter_timezone: ^3.0.0
+  # Dùng bản ^5.0.0 để tương thích với Gradle 9 / AGP 9.1 và Built-in Kotlin mới nhất
+  flutter_timezone: ^5.0.0
 
   # --- 4. Định dạng dữ liệu & Trải nghiệm giao diện (UI/UX) ---
   # Định dạng chuỗi ngày tháng (YYYY-MM-DD, HH:mm) và số hiển thị
