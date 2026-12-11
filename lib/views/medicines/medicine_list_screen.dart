@@ -130,6 +130,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
           ],
         ),
         floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'fab_add_medicine',
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           onPressed: () => context.push(AppRoutes.medicineNew),

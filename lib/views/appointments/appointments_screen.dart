@@ -110,6 +110,7 @@ class AppointmentsScreen extends StatelessWidget {
           ],
         ),
         floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'fab_add_appointment',
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           onPressed: () => context.push(AppRoutes.appointmentNew),
