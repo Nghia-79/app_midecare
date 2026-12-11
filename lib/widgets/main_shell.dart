@@ -5,42 +5,74 @@ import 'package:go_router/go_router.dart';
 
 import '../core/constants/app_colors.dart';
 
-class MainShell extends StatelessWidget {
+class MainShell extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
 
   const MainShell({super.key, required this.navigationShell});
 
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fadeCtrl;
+  late final Animation<double> _fadeAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+      value: 1.0,
+    );
+    _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
+  }
+
+  @override
+  void didUpdateWidget(covariant MainShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Khi đổi sang tab khác -> chạy hiệu ứng mờ dần nhẹ trên CÙNG 1 navigationShell (tránh Duplicate GlobalKey)
+    if (oldWidget.navigationShell.currentIndex !=
+        widget.navigationShell.currentIndex) {
+      final disableAnim = MediaQuery.disableAnimationsOf(context);
+      if (disableAnim) {
+        _fadeCtrl.value = 1.0;
+      } else {
+        _fadeCtrl.forward(from: 0.35);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _fadeCtrl.dispose();
+    super.dispose();
+  }
+
   void _onTapTab(int index) {
     // Chuyển tab giữ nguyên vị trí cuộn; bấm lại tab đang đứng thì về đầu nhánh
-    navigationShell.goBranch(
+    widget.navigationShell.goBranch(
       index,
-      initialLocation: index == navigationShell.currentIndex,
+      initialLocation: index == widget.navigationShell.currentIndex,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final disableAnim = MediaQuery.disableAnimationsOf(context);
-
     return Scaffold(
-      // Chuyển 5 tab chính mượt bằng FadeTransition 180ms (tự tắt nếu Android tắt hoạt ảnh)
-      body: AnimatedSwitcher(
-        duration: disableAnim
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
-        child: KeyedSubtree(
-          key: ValueKey<int>(navigationShell.currentIndex),
-          child: navigationShell,
-        ),
+      // Giữ duy nhất 1 navigationShell trong cây widget + hiệu ứng Tab Fade 180ms
+      body: FadeTransition(
+        opacity: _fadeAnim,
+        child: widget.navigationShell,
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: AppColors.border)),
         ),
         child: NavigationBar(
-          selectedIndex: navigationShell.currentIndex,
+          selectedIndex: widget.navigationShell.currentIndex,
           onDestinationSelected: _onTapTab,
           destinations: const [
             NavigationDestination(

@@ -119,7 +119,7 @@ Future<void> handleMarkLogAsTaken(
   final stockErr = logProvider.lastStockError;
   if (stockErr != null) {
     final med = context.read<MedicineProvider>().findById(stockErr.medicineId);
-    await showDialog<void>(
+    final wantRestock = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Row(
@@ -132,24 +132,24 @@ Future<void> handleMarkLogAsTaken(
         content: Text(stockErr.toString()),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Đóng'),
           ),
           FilledButton.icon(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              if (med != null && context.mounted) {
-                await showRestockDialog(context, med);
-              } else if (context.mounted) {
-                context.push(AppRoutes.medicineDetail(stockErr.medicineId));
-              }
-            },
+            onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
             label: const Text('Nạp kho ngay'),
           ),
         ],
       ),
     );
+    if (wantRestock == true && context.mounted) {
+      if (med != null) {
+        await showRestockDialog(context, med);
+      } else {
+        context.push(AppRoutes.medicineDetail(stockErr.medicineId));
+      }
+    }
     return;
   }
 

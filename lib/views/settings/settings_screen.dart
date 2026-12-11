@@ -88,43 +88,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Đổi địa chỉ máy chủ PocketBase (Emulator 10.0.2.2 <-> LAN IP máy thật)
   Future<void> _showServerDialog() async {
     final auth = context.read<AuthProvider>();
-    final ctrl = TextEditingController(text: auth.serverUrl);
 
     final saved = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Địa chỉ máy chủ PocketBase'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Emulator: http://10.0.2.2:8090\n'
-              'Điện thoại thật: http://<IP-LAN-may-tinh>:8090',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(labelText: 'Server URL'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
+      builder: (_) => _ServerUrlDialog(initialUrl: auth.serverUrl),
     );
 
-    ctrl.dispose();
     if (saved != null && saved.isNotEmpty && mounted) {
       await auth.updateServerUrl(saved);
       if (mounted) {
@@ -311,6 +280,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ServerUrlDialog extends StatefulWidget {
+  final String initialUrl;
+
+  const _ServerUrlDialog({required this.initialUrl});
+
+  @override
+  State<_ServerUrlDialog> createState() => _ServerUrlDialogState();
+}
+
+class _ServerUrlDialogState extends State<_ServerUrlDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialUrl);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Địa chỉ máy chủ PocketBase'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Emulator: http://10.0.2.2:8090\n'
+            'Điện thoại thật: http://<IP-LAN-may-tinh>:8090',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(labelText: 'Server URL'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
+          child: const Text('Lưu'),
+        ),
+      ],
     );
   }
 }

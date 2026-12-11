@@ -89,71 +89,12 @@ Future<bool> showRestockDialog(
   BuildContext context,
   MedicineModel medicine,
 ) async {
-  final ctrl = TextEditingController();
-  String? localError;
-
+  // Dùng StatefulWidget riêng để TextEditingController được dispose() đúng lúc sau khi animation đóng dialog kết thúc
   final addedScaled = await showDialog<int>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: Text('Nạp kho: ${medicine.tenThuoc}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Tồn kho hiện tại: ${medicine.stockDisplayText}',
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              keyboardType: medicine.isCountable
-                  ? TextInputType.number
-                  : const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: 'Số lượng nạp thêm (${medicine.donViTinh})',
-                hintText: medicine.isCountable ? 'Ví dụ: 20' : 'Ví dụ: 100',
-                errorText: localError,
-              ),
-              onChanged: (_) {
-                if (localError != null) {
-                  setState(() => localError = null);
-                }
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final parsed = parseToScaledQuantity(
-                ctrl.text,
-                medicine.heSoQuyDoi,
-              );
-              if (parsed == null || parsed <= 0) {
-                setState(() {
-                  localError = medicine.isCountable
-                      ? 'Nhập số nguyên lớn hơn 0'
-                      : 'Nhập số dương hợp lệ (tối đa 2 số lẻ)';
-                });
-                return;
-              }
-              Navigator.pop(ctx, parsed);
-            },
-            child: const Text('Nạp kho'),
-          ),
-        ],
-      ),
-    ),
+    builder: (_) => _RestockDialog(medicine: medicine),
   );
 
-  ctrl.dispose();
   if (addedScaled == null || !context.mounted) return false;
 
   final provider = context.read<MedicineProvider>();
@@ -179,4 +120,85 @@ Future<bool> showRestockDialog(
     );
   }
   return ok;
+}
+
+class _RestockDialog extends StatefulWidget {
+  final MedicineModel medicine;
+
+  const _RestockDialog({required this.medicine});
+
+  @override
+  State<_RestockDialog> createState() => _RestockDialogState();
+}
+
+class _RestockDialogState extends State<_RestockDialog> {
+  final _ctrl = TextEditingController();
+  String? _localError;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final med = widget.medicine;
+    final parsed = parseToScaledQuantity(_ctrl.text, med.heSoQuyDoi);
+    if (parsed == null || parsed <= 0) {
+      setState(() {
+        _localError = med.isCountable
+            ? 'Nhập số nguyên lớn hơn 0'
+            : 'Nhập số dương hợp lệ (tối đa 2 số lẻ)';
+      });
+      return;
+    }
+    Navigator.pop(context, parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final med = widget.medicine;
+    return AlertDialog(
+      title: Text('Nạp kho: ${med.tenThuoc}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Tồn kho hiện tại: ${med.stockDisplayText}',
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: med.isCountable
+                ? TextInputType.number
+                : const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Số lượng nạp thêm (${med.donViTinh})',
+              hintText: med.isCountable ? 'Ví dụ: 20' : 'Ví dụ: 100',
+              errorText: _localError,
+            ),
+            onChanged: (_) {
+              if (_localError != null) {
+                setState(() => _localError = null);
+              }
+            },
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Nạp kho'),
+        ),
+      ],
+    );
+  }
 }
