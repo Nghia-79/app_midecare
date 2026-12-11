@@ -1,121 +1,215 @@
+// Chức năng: Điểm khởi chạy ứng dụng MediCare, khởi tạo PocketBase + Thông báo Android, nối 5 Provider với AppSyncService và theo dõi vòng đời app
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'core/constants/app_theme.dart';
+import 'core/network/pocketbase_service.dart';
+import 'core/notifications/local_notification_service.dart';
+import 'core/router/app_router.dart';
+import 'core/sync/app_sync_service.dart';
+import 'providers/appointment_provider.dart';
+import 'providers/auth_provider.dart';
+import 'providers/log_provider.dart';
+import 'providers/medicine_provider.dart';
+import 'providers/settings_provider.dart';
+
+Future<void> main() async {
+  // Bắt buộc gọi trước khi dùng các hàm bất đồng bộ (SharedPreferences, Timezone, Notifications)
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 1. Khởi tạo PocketBase (đọc URL + JWT token lưu trong máy) và Local Notification + Múi giờ
+  await PocketBaseService.instance.init();
+  await LocalNotificationService.instance.init();
+
+  // 2. Tạo AppSyncService và toàn bộ 5 Provider của ứng dụng
+  final syncService = AppSyncService();
+  final authProvider = AuthProvider();
+  final medicineProvider = MedicineProvider();
+  final logProvider = LogProvider();
+  final appointmentProvider = AppointmentProvider();
+  final settingsProvider = SettingsProvider();
+
+  // 3. Nối các callback giữa các Provider với AppSyncService để dữ liệu & báo thức luôn khớp 100%
+  // Thêm/sửa/ngưng thuốc -> đồng bộ lại nhật ký + báo thức, rồi tải lại lịch uống hôm nay
+  medicineProvider.onDataChanged = (reason) async {
+    await syncService.sync(reason);
+    await logProvider.loadTodayLogs();
+    await logProvider.loadLogsForDate(logProvider.selectedDate);
+  };
+
+  // Xác nhận uống thuốc / hoàn tác -> tải lại danh sách thuốc để badge tồn kho cập nhật ngay
+  logProvider.onStockChanged = () async {
+    await medicineProvider.loadMedicines();
+  };
+
+  // Thêm/sửa/xóa lịch tái khám -> đồng bộ lại chuông nhắc tái khám
+  appointmentProvider.onAppointmentsChanged = () async {
+    await syncService.reconcileNotificationsOnly();
+  };
+
+  // Đổi cài đặt bật/tắt âm thanh hoặc rung -> cập nhật lại kênh thông báo trên Android
+  settingsProvider.onNotificationPrefsChanged = () async {
+    await syncService.reconcileNotificationsOnly();
+  };
+
+  // 4. Khôi phục phiên đăng nhập cũ (nếu có) trước khi dựng GoRouter
+  await authProvider.init();
+  final router = AppRouter.createRouter(authProvider);
+
+  // Khi người dùng bấm vào thông báo nhắc uống thuốc -> mở thẳng màn hình /schedule
+  LocalNotificationService.instance.onNotificationTapRoute = (route) {
+    if (authProvider.isAuthenticated) {
+      router.go(route);
+    }
+  };
+
+  runApp(
+    MediCareApp(
+      syncService: syncService,
+      authProvider: authProvider,
+      medicineProvider: medicineProvider,
+      logProvider: logProvider,
+      appointmentProvider: appointmentProvider,
+      settingsProvider: settingsProvider,
+      router: router,
+    ),
+  );
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MediCareApp extends StatefulWidget {
+  final AppSyncService syncService;
+  final AuthProvider authProvider;
+  final MedicineProvider medicineProvider;
+  final LogProvider logProvider;
+  final AppointmentProvider appointmentProvider;
+  final SettingsProvider settingsProvider;
+  final GoRouter router;
 
-  // This widget is the root of your application.
+  const MediCareApp({
+    super.key,
+    required this.syncService,
+    required this.authProvider,
+    required this.medicineProvider,
+    required this.logProvider,
+    required this.appointmentProvider,
+    required this.settingsProvider,
+    required this.router,
+  });
+
+  @override
+  State<MediCareApp> createState() => _MediCareAppState();
+}
+
+// WidgetsBindingObserver giúp lắng nghe lúc app từ nền quay lại màn hình chính (resumed)
+class _MediCareAppState extends State<MediCareApp> with WidgetsBindingObserver {
+  bool _wasAuthenticated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.authProvider.addListener(_onAuthStateChanged);
+
+    // Nếu lúc mở app đã có sẵn phiên đăng nhập -> tải dữ liệu & đồng bộ ngay sau frame đầu tiên
+    if (widget.authProvider.isAuthenticated) {
+      _wasAuthenticated = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _bootstrapUserSession('startup');
+      });
+    }
+  }
+
+  // Lắng nghe mỗi khi người dùng vừa đăng nhập xong hoặc vừa bấm đăng xuất
+  void _onAuthStateChanged() {
+    final nowAuth = widget.authProvider.isAuthenticated;
+    if (nowAuth && !_wasAuthenticated) {
+      _wasAuthenticated = true;
+      _bootstrapUserSession('login');
+    } else if (!nowAuth && _wasAuthenticated) {
+      _wasAuthenticated = false;
+      _clearUserSession();
+    }
+  }
+
+  // Khi có phiên đăng nhập hợp lệ: xin quyền thông báo, chạy sync 4 bước, tải dữ liệu 4 Provider & bật Timer 60s
+  Future<void> _bootstrapUserSession(String reason) async {
+    await LocalNotificationService.instance.requestPermissions();
+
+    try {
+      await widget.syncService.sync(reason);
+    } catch (_) {
+      // Nếu tạm mất mạng vẫn tiếp tục cho mở giao diện bình thường
+    }
+
+    await Future.wait([
+      widget.medicineProvider.loadMedicines(),
+      widget.logProvider.loadTodayLogs(),
+      widget.appointmentProvider.loadAppointments(),
+      widget.settingsProvider.loadSettings(),
+    ]);
+
+    widget.logProvider.startMissedScanTimer();
+
+    // Nếu app vừa được mở từ trạng thái tắt bằng cách bấm thông báo -> nhảy thẳng tới route đó
+    final launchRoute =
+        LocalNotificationService.instance.consumePendingLaunchRoute();
+    if (launchRoute != null && launchRoute.isNotEmpty) {
+      widget.router.go(launchRoute);
+    }
+  }
+
+  // Khi đăng xuất: hủy toàn bộ báo thức và xóa sạch dữ liệu trong RAM để không lẫn giữa 2 tài khoản
+  Future<void> _clearUserSession() async {
+    widget.medicineProvider.clear();
+    widget.logProvider.clear();
+    widget.appointmentProvider.clear();
+    widget.settingsProvider.clear();
+    await LocalNotificationService.instance.cancelAll();
+  }
+
+  // Khi app từ nền chuyển sang foreground (resumed): chạy lại sync() để cập nhật ngày mới / cữ bỏ lỡ
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        widget.authProvider.isAuthenticated) {
+      widget.syncService.sync('resumed').then((_) async {
+        await widget.logProvider.loadTodayLogs();
+        await widget.medicineProvider.loadMedicines();
+      }).catchError((_) {});
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.authProvider.removeListener(_onAuthStateChanged);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
-}
-
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
+    return MultiProvider(
+      providers: [
+        Provider<AppSyncService>.value(value: widget.syncService),
+        ChangeNotifierProvider<AuthProvider>.value(value: widget.authProvider),
+        ChangeNotifierProvider<MedicineProvider>.value(
+          value: widget.medicineProvider,
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+        ChangeNotifierProvider<LogProvider>.value(value: widget.logProvider),
+        ChangeNotifierProvider<AppointmentProvider>.value(
+          value: widget.appointmentProvider,
+        ),
+        ChangeNotifierProvider<SettingsProvider>.value(
+          value: widget.settingsProvider,
+        ),
+      ],
+      child: MaterialApp.router(
+        title: 'MediCare',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        routerConfig: widget.router,
       ),
     );
   }
